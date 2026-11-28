@@ -531,13 +531,6 @@ Smart_image_importer <-
             #Keep desired channels only
             if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[,,Channels_to_keep_index]
 
-
-
-
-            return(Final_image)
-
-
-
             Final_image <- magick::image_read(Final_image)
 
             Uncomplete_processing <- FALSE #Turn to FALSE
