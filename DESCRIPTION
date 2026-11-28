@@ -49,6 +49,7 @@ Suggests:
     alphahull (>= 2.5),
     ape (>= 5.8.1),
     autothresholdr (>= 1.4.3),
+    base64enc (>= 0.1.6),
     benchmarkme (>= 1.0.8),
     BiocManager (>= 1.30.27),
     BiocParallel (>= 1.36.0),

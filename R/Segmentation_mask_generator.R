@@ -129,6 +129,10 @@ Segmentation_mask_generator <-
         paste0("terra CRAN package is required to execute the function. Please install using the following code: ",
                expression(install.packages("terra")))
       )
+      if(!requireNamespace("base64enc", quietly = FALSE)) stop(
+        paste0("base64enc CRAN package is required to execute the function. Please install using the following code: ",
+               expression(install.packages("base64enc")))
+      )
     }
 
     #Check arguments provided
