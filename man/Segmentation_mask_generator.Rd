@@ -75,8 +75,8 @@ purrr::map(1:2,
           })
 
 #Use the app to segment the cells
-Segmentation_mask_generator(Directory = Input_Dir, 
-                           Output_Directory = Output_Dir, 
+Segmentation_mask_generator(Directory = Input_Dir,
+                           Output_Directory = Output_Dir,
                           Ordered_Channels = CSM_SegmentParams_test$Ordered_Channels
 )
 
@@ -96,8 +96,8 @@ Watershed_cell_mask_generator(
 )
 
 #Use the app to refine cell masks
-Segmentation_mask_generator(Directory = Input_Dir, 
-                           Output_Directory = Output_Dir, 
+Segmentation_mask_generator(Directory = Input_Dir,
+                           Output_Directory = Output_Dir,
                            Ordered_Channels = CSM_SegmentParams_test$Ordered_Channels
 )
 }

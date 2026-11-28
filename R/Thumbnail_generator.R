@@ -40,7 +40,7 @@
 #'                  Variable_name = 'Phenotype',
 #'                  Feature_to_analyze = unique(CSM_Phenotypecell_test$Phenotype)[-1],
 #'                  Directory = Image_Dir,
-#'                  Output_directory = 'OUTPUT_TESTS',
+#'                  Output_directory = Output_Dir,
 #'                  Ordered_Channels = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
 #'                  Channels_to_keep = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
 #'                  Channel_for_test = "DAPI",
