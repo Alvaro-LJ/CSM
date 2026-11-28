@@ -2,6 +2,7 @@
 #'
 #' After quantifying cell phenotypes in every image using [Phenotype_quantifier()] function, the user can plot the results using this function.
 #'
+#' @param N_cores Integer. Number of cores to parallelize your computation.
 #' @param DATA A dataframe or tibble containing a column classifying cells in categories (eg: phenotypes, neighborhoods, etc).
 #' @param Radius An numeric value indicating the distance from each selected cell to include in the crops.
 #' @param N_crops An integer indicating the number of crops to have on each column/row.
@@ -10,6 +11,9 @@
 #' @param Ordered_Channels Character vector specifying image channels.
 #' @param Channels_to_keep Character vector specifying image channels to be kept.
 #' @param Channel_for_test A character vector indicating the channel name to be displayed in the pre-processing test.
+#' @param RGB_Color_images A logical value indicating if the source images are RGB color images.
+#' @param Image_x_flip A logical value indicating if the image should be flipped horizontally to match the X Y cell coordinates.
+#' @param Image_y_flip A logical value indicating if the image should be flipped vertically to match the X Y cell coordinates
 #' @param Directory Character string specifying the path to the folder where images to be used in tile generation are.
 #' @param Output_directory A string indicating the path to the folder in which to store the resulting thumbnails.
 #' @param Pixel_distance_ratio (OPTIONAL) A numeric value indicating the ratio between pixel size / cell coordinates. Use this argument when cell coordinates have been transformed to a distance unit like microns.
