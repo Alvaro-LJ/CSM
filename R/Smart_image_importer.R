@@ -257,7 +257,7 @@ Smart_image_importer <-
             Final_image <- RBioFormats::read.image(Image_directory,
                                                    proprietary.metadata = FALSE,
                                                    read.metadata = TRUE,
-                                                   normalize = FALSE,
+                                                   normalize = TRUE,
                                                    resolution = Resolution_layer_being_tested
                                                    )
             #Change the color mode
@@ -265,7 +265,7 @@ Smart_image_importer <-
             if(Is_RGB){
               if(max(Final_image)> 1) Final_image <- Final_image/255
               EBImage::colorMode(Final_image) <- "Color"
-            } 
+            }
 
             #Subset channels if required
             if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[,,Channels_to_keep_index]
@@ -314,7 +314,7 @@ Smart_image_importer <-
             Final_image <- RBioFormats::read.image(Image_directory,
                                                    proprietary.metadata = FALSE,
                                                    read.metadata = TRUE,
-                                                   normalize = FALSE,
+                                                   normalize = TRUE,
                                                    resolution = Resolution_layer_being_tested,
                                                    subset = list(X = c(Candidate_layer_data$X_crop_coordinates_min[1]:Candidate_layer_data$X_crop_coordinates_max[1]),
                                                                  Y = c(Candidate_layer_data$Y_crop_coordinates_min[1]:Candidate_layer_data$Y_crop_coordinates_max[1]))
@@ -324,7 +324,7 @@ Smart_image_importer <-
             if(Is_RGB){
               if(max(Final_image)> 1) Final_image <- Final_image/255
               EBImage::colorMode(Final_image) <- "Color"
-            } 
+            }
 
             #Subset channels if required
             if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[,,Channels_to_keep_index]
@@ -369,7 +369,7 @@ Smart_image_importer <-
         if(Image_size <= 1.5){
           cat("\nAttempting direct image resizing...")
           try({
-          
+
             Final_image <- magick::image_read(Image_directory)
             #Keep desired channels only
             if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[Channels_to_keep_index]
@@ -441,7 +441,7 @@ Smart_image_importer <-
               Tile_image <- RBioFormats::read.image(Image_directory,
                                                     proprietary.metadata = FALSE,
                                                     read.metadata = TRUE,
-                                                    normalize = FALSE,
+                                                    normalize = TRUE,
                                                     subset = list(X = c(Tile_x_min:Tile_x_max),
                                                                   Y = c(Tile_y_min:Tile_y_max))
               )
@@ -451,7 +451,7 @@ Smart_image_importer <-
               if(Is_RGB){
                 if(max(Tile_image)> 1) Tile_image <- Tile_image/255
                 EBImage::colorMode(Tile_image) <- "Color"
-              } 
+              }
 
               #Keep desired channels only
               if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Tile_image <- Tile_image[,,Channels_to_keep_index]
@@ -514,20 +514,29 @@ Smart_image_importer <-
             Final_image <- RBioFormats::read.image(Image_directory,
                                                    proprietary.metadata = FALSE,
                                                    read.metadata = TRUE,
-                                                   normalize = FALSE,
+                                                   normalize = TRUE,
                                                    subset = list(X = c(X_crop_coordinates[1]:X_crop_coordinates[2]),
                                                                  Y = c(Y_crop_coordinates[1]:Y_crop_coordinates[2]))
             )
-          
+
             #Change color mode as required
-            if(!Is_RGB) EBImage::colorMode(Final_image) <- "Grayscale"
+            if(!Is_RGB){
+              EBImage::colorMode(Final_image) <- "Grayscale"
+            }
             if(Is_RGB){
               if(max(Final_image)> 1) Final_image <- Final_image/255
               EBImage::colorMode(Final_image) <- "Color"
-            } 
+            }
 
             #Keep desired channels only
             if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[,,Channels_to_keep_index]
+
+
+
+
+            return(Final_image)
+
+
 
             Final_image <- magick::image_read(Final_image)
 
@@ -551,7 +560,7 @@ Smart_image_importer <-
               Final_image <- RBioFormats::read.image(Image_directory,
                                                       proprietary.metadata = FALSE,
                                                       read.metadata = TRUE,
-                                                      normalize = FALSE,
+                                                      normalize = TRUE,
                                                       subset = list(X = c(X_crop_coordinates[1]:X_crop_coordinates[2]),
                                                                     Y = c(Y_crop_coordinates[1]:Y_crop_coordinates[2]))
               )
@@ -560,7 +569,7 @@ Smart_image_importer <-
               if(Is_RGB){
                 if(max(Final_image)> 1) Final_image <- Final_image/255
                 EBImage::colorMode(Final_image) <- "Color"
-              } 
+              }
 
               #Keep desired channels only
               if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Final_image <- Final_image[,,Channels_to_keep_index]
@@ -635,7 +644,7 @@ Smart_image_importer <-
                 Tile_image <- RBioFormats::read.image(Image_directory,
                                                       proprietary.metadata = FALSE,
                                                       read.metadata = TRUE,
-                                                      normalize = FALSE,
+                                                      normalize = TRUE,
                                                       subset = list(X = c(Tile_x_min:Tile_x_max),
                                                                     Y = c(Tile_y_min:Tile_y_max))
                 )
@@ -645,7 +654,7 @@ Smart_image_importer <-
                 if(Is_RGB){
                   if(max(Final_image) > 1) Final_image <- Final_image/255
                   EBImage::colorMode(Final_image) <- "Color"
-                } 
+                }
 
                 #Keep desired channels only
                 if(any(!is.null(Ordered_Channels), !is.null(Channels_to_keep))) Tile_image <- Tile_image[,,Channels_to_keep_index]
@@ -695,7 +704,7 @@ Smart_image_importer <-
 
 
       New_image_name <- paste(unlist(New_image_name_elements), collapse = "_")
-      
+
       #If RGB write with magick
       if(Is_RGB){
         try({
@@ -705,13 +714,10 @@ Smart_image_importer <-
       }
       else{
         try({
-          ijtiff::write_tif(img = Final_image %>% magick::as_EBImage(), path = paste0(Output_Directory, "/", New_image_name), bits_per_sample = 32, compression = "LZW", msg = FALSE)
+          EBImage::writeImage(Final_image %>% magick::as_EBImage(), paste0(Output_Directory, "/", New_image_name), bits.per.sample = 16, compression = "LZW")
           cat(paste0("\n", New_image_name,  " has been successfully saved at ", Output_Directory))
         })
       }
-      
-
-      
     }
 
     cat("\n DONE!")
