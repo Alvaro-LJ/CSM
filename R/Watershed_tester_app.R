@@ -6,7 +6,7 @@
 #' @param Ordered_Channels Character vector specifying image channels in their exact order.
 #' @param Max_Gb_cache A single numeric value indicating the memory size of the image cache (see details). 10 Gb by default.
 #'
-#' @seealso [Cell_segmentator_quantificator()], [Watershed_cell_mask_generator()]
+#' @seealso [Watershed_cell_mask_generator()]
 #'
 #' @details
 #' In order to deal with large images and speed up image toggling, the shiny APP works with a memoised version of the `magick::image_read()` function. Loaded images will
@@ -826,21 +826,21 @@ Watershed_tester_app <-
 
       #What to do when user hits the go button
       shiny::observeEvent(input$GO_button, {
-        
+
         #Safely run the code
         tryCatch({
           Photo <- Photo_reactive()$Image
-          
+
           Segmentation_result_list <- Shiny_segmentator_function(Image = Photo,
                                                                  Nuclear_pre_processing = as.logical(input$Pre_processing),
-                                                                 
+
                                                                  Equalize = as.logical(input$Equalize),
                                                                  Photo_min = input$Min_Image,
                                                                  Photo_max = input$Max_Image,
                                                                  Photo_gamma = input$Gamma,
                                                                  Opening = input$Opening,
                                                                  Closing = input$Closing,
-                                                                 
+
                                                                  Ordered_Channels = Channels_in_images,
                                                                  Channels_to_keep = input$Keep_channels,
                                                                  Nuclear_marker = input$Nuclear,
@@ -855,12 +855,12 @@ Watershed_tester_app <-
                                                                  Tissue_mask_markers = input$Tissue_mask,
                                                                  Perform_PCA = as.logical(input$PCA)
           )
-          
+
           #Export the results to the reactive values object
           Segmentation_results$Nuclear_image <- Segmentation_result_list$Nuclear_image
           Segmentation_results$Mask <- Segmentation_result_list$Mask
           Segmentation_results$Segmentation_Parameters <- Segmentation_result_list$Segmentation_Parameters
-          
+
         },
         #If error show a modal with the error message
         error = function(e) {
