@@ -3,15 +3,20 @@ title: "Cell phenotype labelling"
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Cell-phenotype-labelling}
-  %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+editor_options: 
+  markdown: 
+    wrap: 72
 ---
 
+```{=html}
 <style>
 p {
   text-align: justify;
 }
 </style>
+```
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
@@ -26,125 +31,166 @@ library(CSM)
 
 ## Index
 
-- [Introduction](#introduction)
-- [Test dataset info](#test-datasets)
-- [Phenotyping by positive feature pattern](#phenotyping-by-positive-feature-pattern)
-    - [Thresholding features](#feature-thresholding)
-    - [Finding recurrent patterns and assigning cell labels](#finding-recurrent-patterns-and-assigning-cell-labels)
-- [Unsupervised clustering](#unsupervised-clustering)
-    - [Two-step clustering](#two-step-clustering)
-    - [Tips to reduce computational burden](#improving-computational-efficiency)
-- [CELESTA semi-supervised clustering](#celesta)
-- [Image-based supervised labeling](#image-based-supervised-labeling)
-- [After cell phenotype labelling](#after-cell-phenotype-labelling)
-    - [Phenotype evaluation app](#phenotype-evaluation-app)
-    - [Concordance evaluation](#concordance-evaluation)
-    - [Labeling by consensus](#labeling-by-consensus)
-    - [Quantification & visualization](#quantification-and-visualization)
+-   [Introduction](#introduction)
+-   [Test dataset info](#test-datasets)
+-   [Phenotyping by positive feature
+    pattern](#phenotyping-by-positive-feature-pattern)
+    -   [Thresholding features](#feature-thresholding)
+    -   [Finding recurrent patterns and assigning cell
+        labels](#finding-recurrent-patterns-and-assigning-cell-labels)
+-   [Unsupervised clustering](#unsupervised-clustering)
+    -   [Two-step clustering](#two-step-clustering)
+    -   [Tips to reduce computational
+        burden](#improving-computational-efficiency)
+-   [CELESTA semi-supervised clustering](#celesta)
+-   [Image-based supervised labeling](#image-based-supervised-labeling)
+-   [After cell phenotype labelling](#after-cell-phenotype-labelling)
+    -   [Phenotype evaluation app](#phenotype-evaluation-app)
+    -   [Concordance evaluation](#concordance-evaluation)
+    -   [Labeling by consensus](#labeling-by-consensus)
+    -   [Quantification & visualization](#quantification-and-visualization)
 
-***
+------------------------------------------------------------------------
 
-## Introduction
-Cell phenotype labelling is a crucial step in spatial biology analysis. This process assigns
-an identity label to every cell in a dataset. Many of the analysis pipelines in CSM and elsewhere
-require cells to have an assigned phenotype label. CSM provides several ways to achieve labelling.
-The choice between approaches is based on the characteristics of the cell feature dataset. If you cannot
-decide between methods, the user can always perform [Labeling by consensus](#labeling-by-consensus).
+## Introduction {#introduction}
 
-* [Phenotyping by positive feature pattern](#phenotyping-by-positive-feature-pattern): Based on feature
-  thresholding. Well suited for datasets with few features and target cell phenotypes.
-* [Unsupervised clustering](#unsupervised-clustering): Based on various clustering algorithms. Well suited
-  for datasets with many features. May miss infrequent cell phenotypes if parameters are not adequately tuned.
-* [CELESTA semi-supervised clustering](#celesta): Based on CELESTA algorithm. Well suited if target cell phenotypes
-  are known and user has prior information regarding expected feature expression of these cell phenotypes.
-* [Image-based supervised labeling](#image-based-supervised-labeling): Based on manual labeling of cells based on
-  images. Manually labeling cells is time consuming but is well suited to identify cell phenotypes even in noisy scenarios.
+Cell phenotype labelling is a crucial step in spatial biology analysis.
+This process assigns an identity label to every cell in a dataset. Many
+of the analysis pipelines in CSM and elsewhere require cells to have an
+assigned phenotype label. CSM provides several ways to achieve
+labelling. The choice between approaches is based on the characteristics
+of the cell feature dataset. If you cannot decide between methods, the
+user can always perform [Labeling by consensus](#labeling-by-consensus).
 
-## Test datasets
-The test dataset consists of cell feature matrix obtained from two 500x500 pixels breast carcinoma images. 
-They have been stained with a multiplexed immunofluorescence protocol for the following markers: 
-"DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3". 
-The original images can be found at: https://immunoatlas.org/.
+-   [Phenotyping by positive feature
+    pattern](#phenotyping-by-positive-feature-pattern): Based on feature
+    thresholding. Well suited for datasets with few features and target
+    cell phenotypes.
+-   [Unsupervised clustering](#unsupervised-clustering): Based on
+    various clustering algorithms. Well suited for datasets with many
+    features. May miss infrequent cell phenotypes if parameters are not
+    adequately tuned.
+-   [CELESTA semi-supervised clustering](#celesta): Based on CELESTA
+    algorithm. Well suited if target cell phenotypes are known and user
+    has prior information regarding expected feature expression of these
+    cell phenotypes.
+-   [Image-based supervised labeling](#image-based-supervised-labeling):
+    Based on manual labeling of cells based on images. Manually labeling
+    cells is time consuming but is well suited to identify cell
+    phenotypes even in noisy scenarios.
 
-For the current example we will use information from around 1K cells. The average non-normalized intensity of CK, CD8a and GZMB will be used.
+## Test datasets {#test-datasets}
+
+The test dataset consists of cell feature matrix obtained from two
+500x500 pixels breast carcinoma images. They have been stained with a
+multiplexed immunofluorescence protocol for the following markers:
+"DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3". The original
+images can be found at: <https://immunoatlas.org/>.
+
+For the current example we will use information from around 1K cells.
+The average non-normalized intensity of CK, CD8a and GZMB will be used.
 
 ```{r data, eval = TRUE}
 CSM_Arrangedcellfeaturedata_test
 ```
 
-## Phenotyping by positive feature pattern
-This is one of the most popular methods to assign cell phenotypes. It is similar to
-marker expression gating performed in flow cytometry analysis. It requires setting thresholds for every feature.
-Cells showing a feature intensity above the threshold will be considered positive for that specific feature. After 
-thresholding feature positivity pattern can be used to assign a phenotype label to each cell. 
+## Phenotyping by positive feature pattern {#phenotyping-by-positive-feature-pattern}
 
-Feature thresholding is well suited for experiments with few measured features and
-when the number cell phenotypes being identified is small. As the number of features
-increases, the resulting number of different positivity patterns can be prohibitively
-large to work with. Users must understand that thresholding is usually a heavily supervised
-approach. If a large number of features need to be included in the analysis, unsupervised, CELESTA or 
-image-based supervised methods are more efficient.
+This is one of the most popular methods to assign cell phenotypes. It is
+similar to marker expression gating performed in flow cytometry
+analysis. It requires setting thresholds for every feature. Cells
+showing a feature intensity above the threshold will be considered
+positive for that specific feature. After thresholding feature
+positivity pattern can be used to assign a phenotype label to each cell.
 
-### Feature thresholding
-Thresholding a feature basically means finding an adequate threshold to define positivity.
-CSM implements a wide repertoire of automatic threshold identification algorithms. Most of them
-are based on histogram analysis and try to reduce the within group variability compared to the
-between group variability. Most of the algorithms included in CSM come derive from greyscale image 
-binarization pipelines. 
+Feature thresholding is well suited for experiments with few measured
+features and when the number cell phenotypes being identified is small.
+As the number of features increases, the resulting number of different
+positivity patterns can be prohibitively large to work with. Users must
+understand that thresholding is usually a heavily supervised approach.
+If a large number of features need to be included in the analysis,
+unsupervised, CELESTA or image-based supervised methods are more
+efficient.
 
-Some of the approaches are very restrictive, like RenyiEntropy or MaxEntropy while others are very 
-tolerant, like TriClass_Otsu or Huang. In addition, CSM implements methods that are not based on
-histogram analysis (like mean, quantile or arbitrary thresholds).
+### Feature thresholding {#feature-thresholding}
 
-In addition, thresholding can be executed in a LOCAL or in a GLOBAL manner. Local thresholding
-will calculate a unique threshold for every image in a dataset. In contrast, global thresholding
-will find a single threshold for all images in a dataset. In general, local thresholding is discouraged.
-Local thresholding can potentially find thresholds according to image-specific noisy features. Although
-global thresholding is also influenced by noise, it's more robust than local thresholding.
+Thresholding a feature basically means finding an adequate threshold to
+define positivity. CSM implements a wide repertoire of automatic
+threshold identification algorithms. Most of them are based on histogram
+analysis and try to reduce the within group variability compared to the
+between group variability. Most of the algorithms included in CSM come
+derive from greyscale image binarization pipelines.
 
-Choice of thresholding method is usually arbitrary. Sometimes feature expression in a dataset follows a bi-modal distribution,
-making thresholding easier. However, for most of the proteins measured by immunofluorescence,
-expression values of markers follow a distribution with long right-sided tails.
-This means that many cells show low feature expression, and few cells show feature expression across the dynamic range of the feature.
-In this type of scenarios, visually inspecting thresholding results is mandatory to obtain satisfactory outputs.
-In order to explore thresholding approaches the user can use the `Thresholding_tester_app()`.
-This app, can be used to explore images, cell ovearlays with feature intensity values and thresholding
-approach results.
+Some of the approaches are very restrictive, like RenyiEntropy or
+MaxEntropy while others are very tolerant, like TriClass_Otsu or Huang.
+In addition, CSM implements methods that are not based on histogram
+analysis (like mean, quantile or arbitrary thresholds).
 
-The app has a control panel where the user can select the image to be shown. The resolution (`Res`) 
-controls the quality of the image being displayed. The `Pixel/dist` button controls if any correction 
-in cell coordinates should be applied (if so, a text-box will be displayed where the user can provide
-the distance to pixel conversion factor). The user can also select the image channel to be displayed using
-the `Channel` selector and the cell data to be displayed using the `Marker from data` selector.
-If multiple channels need to be displayed simultaneously the user can use the `+Add channel` button. 
-After hitting the button, the app will take the current image channel and color it based on the `Color`
-provided (either the name of the color or its associated HEX code). If a colored channel is already being
-displayed, the new channel will be added as far as the colors are not in use. The user can hit the
-`-Remove channel` button to remove the current active channel from the composite image or the `Reset` 
-to turn back to grayscale mode.
+In addition, thresholding can be executed in a LOCAL or in a GLOBAL
+manner. Local thresholding will calculate a unique threshold for every
+image in a dataset. In contrast, global thresholding will find a single
+threshold for all images in a dataset. In general, local thresholding is
+discouraged. Local thresholding can potentially find thresholds
+according to image-specific noisy features. Although global thresholding
+is also influenced by noise, it's more robust than local thresholding.
 
-Thresholding setting are found in below in addition to the results of the thresholding process (the 
-actual threshold compute for the active marker selected and the number of positive cells in the 
-image displayed).
+Choice of thresholding method is usually arbitrary. Sometimes feature
+expression in a dataset follows a bi-modal distribution, making
+thresholding easier. However, for most of the proteins measured by
+immunofluorescence, expression values of markers follow a distribution
+with long right-sided tails. This means that many cells show low feature
+expression, and few cells show feature expression across the dynamic
+range of the feature. In this type of scenarios, visually inspecting
+thresholding results is mandatory to obtain satisfactory outputs. In
+order to explore thresholding approaches the user can use the
+`Thresholding_tester_app()`. This app, can be used to explore images,
+cell ovearlays with feature intensity values and thresholding approach
+results.
+
+The app has a control panel where the user can select the image to be
+shown. The resolution (`Res`) controls the quality of the image being
+displayed. The `Pixel/dist` button controls if any correction in cell
+coordinates should be applied (if so, a text-box will be displayed where
+the user can provide the distance to pixel conversion factor). The user
+can also select the image channel to be displayed using the `Channel`
+selector and the cell data to be displayed using the `Marker from data`
+selector. If multiple channels need to be displayed simultaneously the
+user can use the `+Add channel` button. After hitting the button, the
+app will take the current image channel and color it based on the
+`Color` provided (either the name of the color or its associated HEX
+code). If a colored channel is already being displayed, the new channel
+will be added as far as the colors are not in use. The user can hit the
+`-Remove channel` button to remove the current active channel from the
+composite image or the `Reset` to turn back to grayscale mode.
+
+Thresholding setting are found in below in addition to the results of
+the thresholding process (the actual threshold compute for the active
+marker selected and the number of positive cells in the image
+displayed).
 
 The app has four main panels:
 
-* __Image being displayed:__ This panel shows the current active image and allows the user to zoom in 
-and out (by selecting and area and double clicking inside). All images displayed are coordinated, meaning
-that zooming in the main image will automatically zoom in all of the others.
+-   **Image being displayed:** This panel shows the current active image
+    and allows the user to zoom in and out (by selecting and area and
+    double clicking inside). All images displayed are coordinated,
+    meaning that zooming in the main image will automatically zoom in
+    all of the others.
 
-* __Feature expression by cell:__ This panel provides information of the feature expression level for
-every cell. If the user overlays the pointer above every cell a label will appear shown the cell ID and
-the feature expression value. The user can use this panels to select cells of interest and see the 
-proportion of cells that are above the threshold.
+-   **Feature expression by cell:** This panel provides information of
+    the feature expression level for every cell. If the user overlays
+    the pointer above every cell a label will appear shown the cell ID
+    and the feature expression value. The user can use this panels to
+    select cells of interest and see the proportion of cells that are
+    above the threshold.
 
-* __Cells above threshold:__ This panel highlights the cells in the image that are above the threshold. 
-The user can also use this panels to select cells of interest and see the proportion of cells that are
-above the threshold.
+-   **Cells above threshold:** This panel highlights the cells in the
+    image that are above the threshold. The user can also use this
+    panels to select cells of interest and see the proportion of cells
+    that are above the threshold.
 
-* __Expression level histogram:__ This panel shows the histogram of the expression level of the cells
-in the current image as well as the computed threshold.
-
+-   **Expression level histogram:** This panel shows the histogram of
+    the expression level of the cells in the current image as well as
+    the computed threshold.
 
 ```{r app, eval = FALSE}
 #Can only run interactively
@@ -169,11 +215,12 @@ Thresholding_tester_app(
 unlink(Input_Dir, recursive = TRUE)
 ```
 
-Once a thresholding approach has been found to be appropriate, it's time to perform
-thresholding. 
+Once a thresholding approach has been found to be appropriate, it's time
+to perform thresholding.
 
-CSM implements two feature thresholding functions. The first applies the same thresholding
-strategy to all the features in the dataset and is executed using the `Thresholding_function()`.
+CSM implements two feature thresholding functions. The first applies the
+same thresholding strategy to all the features in the dataset and is
+executed using the `Thresholding_function()`.
 
 ```{r simple_thres, eval = TRUE}
 DATA_Thresholded <- 
@@ -190,11 +237,13 @@ DATA_Thresholded <-
 DATA_Thresholded
 ```
 
-However, it is commonplace that different features require different thresholding approaches.
-To address this situation, CSM implements `Thresholding_function_tailored()`. This function allows
-the user to apply specific thresholding methods to every feature in a dataset. To this end,
-the user must first generate a tibble (or dataframe) containing thresholding parameters for every feature being
-processed:
+However, it is commonplace that different features require different
+thresholding approaches. To address this situation, CSM implements
+`Thresholding_function_tailored()`. This function allows the user to
+apply specific thresholding methods to every feature in a dataset. To
+this end, the user must first generate a tibble (or dataframe)
+containing thresholding parameters for every feature being processed:
+
 ```{r tailored_thres, eval = TRUE}
 #Generate a tibble containing thresholding parameters
 Thresholding_strategy_tibble <-
@@ -216,12 +265,14 @@ Thresholding_function_tailored(
 )
 ```
 
-### Finding recurrent patterns and assigning cell labels
-Once features have been thresholded, the next step is to find recurrent 
-positivity patterns. These patterns are essentially the different cell phenotypes that
-can be found in the dataset. CSM finds these patterns using the `Marker_combinator_generator()`.
-The function can take a while to execute in very large datasets. The function will return
-the possibilities arranged by their abundance in the dataset.
+### Finding recurrent patterns and assigning cell labels {#finding-recurrent-patterns-and-assigning-cell-labels}
+
+Once features have been thresholded, the next step is to find recurrent
+positivity patterns. These patterns are essentially the different cell
+phenotypes that can be found in the dataset. CSM finds these patterns
+using the `Marker_combinator_generator()`. The function can take a while
+to execute in very large datasets. The function will return the
+possibilities arranged by their abundance in the dataset.
 
 ```{r Combin, eval = TRUE}
 Phenotype_possibilities <- Marker_combinator_generator(
@@ -231,9 +282,10 @@ Phenotype_possibilities <- Marker_combinator_generator(
 Phenotype_possibilities
 ```
 
-Now that all positivity combination patterns have been identified, the user must assign
-a cell phenotype label to each pattern. This is done by adding a column named 'Phenotype' containing
-the label that should be assigned to every single positivity pattern identified.
+Now that all positivity combination patterns have been identified, the
+user must assign a cell phenotype label to each pattern. This is done by
+adding a column named 'Phenotype' containing the label that should be
+assigned to every single positivity pattern identified.
 
 ```{r Possibilities, eval = TRUE}
 Phenotype_possibilities$Phenotype <-
@@ -241,8 +293,9 @@ Phenotype_possibilities$Phenotype <-
 Phenotype_possibilities[4:7]
 ```
 
-Now we can combine this phenotype label information with the thresholded cell feature data
-to assign the final cell phenotype labels.
+Now we can combine this phenotype label information with the thresholded
+cell feature data to assign the final cell phenotype labels.
+
 ```{r Phenotypes, eval = TRUE}
 DATA_Phenotypes <-
   Phenotype_assigner_function(
@@ -252,40 +305,63 @@ DATA_Phenotypes <-
 table(DATA_Phenotypes$Phenotype)
 ```
 
-## Unsupervised clustering
-Unsupervised clustering is also a very useful method to perform cell phenotype labeling.
-It can be specially useful in datasets with a high number of features. However, these methods
-can be computationally intensive. To alleviate the computational burden, dimension reduction
+## Unsupervised clustering {#unsupervised-clustering}
+
+Unsupervised clustering is also a very useful method to perform cell
+phenotype labeling. It can be specially useful in datasets with a high
+number of features. However, these methods can be computationally
+intensive. To alleviate the computational burden, dimension reduction
 and dataset denoising can be performed before clustering.
 
 Here's a short description of clustering methods implemented in CSM:
 
-* __Consensus Clustering and K_Means_Meta_clustering__: Well poised to find robust phenotypes. 
-  It suffers with increased number of cells in the dataset (indeed with as few as 50K cells it can require huge amounts of RAM).
-  K-means Meta clustering partially solves this issue. It first performs K-means to find a reduced number of centroids. These
-  centroids can then be clustered using consensus clustering.
-* __Self-organizing Maps (SOM)__: One of the most computationally efficient algorithms. It can usually miss low abundance cell types. It can also suffer
-  with very small dataset (with les than 1K cells).
-* __Graph based clustering__: Includes the very popular Louvain and Leiden algorithms. Computing graphs can take plenty of time and the results
-  of the algorithm widely depend on the number of neighbors to build the KNN graphs and the resolution of the clustering method. However, these
-  methods yield awesome results on datasets that have undergone dimension reduction
-* __Batched K-means, Gaussian Mixture Models (GMM) and Clustering Large Applications (CLARA)__: These are the methods developed to deal with really large
-  datasets. They perform reasonably well in both dimensionally reduced and non-reduced scenarios. Estimating the right amount of cell types to identify can take some time.
+-   **Consensus Clustering and K_Means_Meta_clustering**: Well poised to
+    find robust phenotypes. It suffers with increased number of cells in
+    the dataset (indeed with as few as 50K cells it can require huge
+    amounts of RAM). K-means Meta clustering partially solves this
+    issue. It first performs K-means to find a reduced number of
+    centroids. These centroids can then be clustered using consensus
+    clustering.
+-   **Self-organizing Maps (SOM)**: One of the most computationally
+    efficient algorithms. It can usually miss low abundance cell types.
+    It can also suffer with very small dataset (with les than 1K cells).
+-   **Graph based clustering**: Includes the very popular Louvain and
+    Leiden algorithms. Computing graphs can take plenty of time and the
+    results of the algorithm widely depend on the number of neighbors to
+    build the KNN graphs and the resolution of the clustering method.
+    However, these methods yield awesome results on datasets that have
+    undergone dimension reduction
+-   **Batched K-means, Gaussian Mixture Models (GMM) and Clustering
+    Large Applications (CLARA)**: These are the methods developed to
+    deal with really large datasets. They perform reasonably well in
+    both dimensionally reduced and non-reduced scenarios. Estimating the
+    right amount of cell types to identify can take some time.
 
-Denoising can help to remove cells that have absent feature expression or that show intermediate phenotypes that
-are inadequate for clustering. Denoising methods implemented in CSM are the following:
+Denoising can help to remove cells that have absent feature expression
+or that show intermediate phenotypes that are inadequate for clustering.
+Denoising methods implemented in CSM are the following:
 
-* __Quantile__: Removes cells that show feature expression below a desired quantile for ALL the features in the dataset.
-* __Standard deviation__: Removes cells that show feature expression below the number of standard deviations from the mean for ALL the features
-  in the dataset.
-* __Threshold__: Removes cell that show no feature expression above the desired threshold for ALL the features in the dataset.
-* __Otsu__: Performs Otsu thresholding for all the features. Cells without positivity in any of the features are removed from the analysis.
-* __Density-based clustering on dimension reduction data__: Can only be performed if dimension reduction has been performed.
-  Performs DBSCAN clustering. Unclustered cells (demonstrating undeterminate phenotypes) are removed from the analysis.
+-   **Quantile**: Removes cells that show feature expression below a
+    desired quantile for ALL the features in the dataset.
+-   **Standard deviation**: Removes cells that show feature expression
+    below the number of standard deviations from the mean for ALL the
+    features in the dataset.
+-   **Threshold**: Removes cell that show no feature expression above
+    the desired threshold for ALL the features in the dataset.
+-   **Otsu**: Performs Otsu thresholding for all the features. Cells
+    without positivity in any of the features are removed from the
+    analysis.
+-   **Density-based clustering on dimension reduction data**: Can only
+    be performed if dimension reduction has been performed. Performs
+    DBSCAN clustering. Unclustered cells (demonstrating undeterminate
+    phenotypes) are removed from the analysis.
 
-Once the clustering method, denosing and dimension reduction strategy have been selected, clustering is straightforward.
-Besides SOM and Graph-based clustering, all methods will try to estimate the adequate number of clusters to be computed.
-This is an interactive process that requires the user to make the final choice of cell phenotype labels to be used.
+Once the clustering method, denosing and dimension reduction strategy
+have been selected, clustering is straightforward. Besides SOM and
+Graph-based clustering, all methods will try to estimate the adequate
+number of clusters to be computed. This is an interactive process that
+requires the user to make the final choice of cell phenotype labels to
+be used.
 
 ```{r clustering, eval = TRUE, fig.align='center', out.width='100%', fig.width=6, fig.height=4}
 Clustering_results <-
@@ -307,7 +383,8 @@ Clustering_results <-
 )
 ```
 
-After performing the clustering, according to the output graphs, the user can change the names of the clusters using the
+After performing the clustering, according to the output graphs, the
+user can change the names of the clusters using the
 `DATA_Phenotype_renamer()` function.
 
 ```{r re-namer, eval = FALSE}
@@ -318,14 +395,20 @@ Clustering_results_DATA <-
 table(Clustering_results_DATA$Phenotype)
 ```
 
-### Two-step clustering
-Clustering can be applied to already defined cell types based on previously unused features. Although re-clustering can be
-applied to any phenotype labeling approach, it is reasonable to explain it here. This function reliefs the stress of the initial
-clustering approach. The user can first assign core cell phenotype labels using a few features,
-and then refine this initial core labels using the `ReClustering_function()`. 
+### Two-step clustering {#two-step-clustering}
 
-The re-clustering function works with a single cell phenotype at a time. It can re-cluster based on various features. 
-It supports clustering methods like SOM, Batch K-means and GMM. It also supports thresholding methods like Arbitrary and Multilevel. 
+Clustering can be applied to already defined cell types based on
+previously unused features. Although re-clustering can be applied to any
+phenotype labeling approach, it is reasonable to explain it here. This
+function reliefs the stress of the initial clustering approach. The user
+can first assign core cell phenotype labels using a few features, and
+then refine this initial core labels using the
+`ReClustering_function()`.
+
+The re-clustering function works with a single cell phenotype at a time.
+It can re-cluster based on various features. It supports clustering
+methods like SOM, Batch K-means and GMM. It also supports thresholding
+methods like Arbitrary and Multilevel.
 
 ```{r Re-clustering, eval = FALSE}
 #Can only run interactively
@@ -366,41 +449,67 @@ ReClustering_function(
 
 ```
 
-After re-clustering execution, the new labels can be modified at will using the `DATA_Phenotype_renamer()` function.
+After re-clustering execution, the new labels can be modified at will
+using the `DATA_Phenotype_renamer()` function.
 
-### Improving computational efficiency
-A complete unsupervised pipeline may include dimension reduction, data denoising, estimating the optimal number of clusters and finally perform data
-clustering. This pipeline usually requires several rounds of parameter tuning, which makes the whole process of clustering computationally inefficient,
-as each time the function is executed, data undergoes denoising, dimension reduction and cluster number estimation. 
+### Improving computational efficiency {#improving-computational-efficiency}
 
-To reduce the computational burden, there are two interesting alternatives worth mentioning:
+A complete unsupervised pipeline may include dimension reduction, data
+denoising, estimating the optimal number of clusters and finally perform
+data clustering. This pipeline usually requires several rounds of
+parameter tuning, which makes the whole process of clustering
+computationally inefficient, as each time the function is executed, data
+undergoes denoising, dimension reduction and cluster number estimation.
 
-* __Split the Dimension reduction/denoising process and the clustering process:__ The user may decide to work first on the dimension reduction and
-denoising pipeline until results are adequate. To this end, the `Clustering_Phenotyper()` function provides the option to pre-process the data and 
-return the interim result. In order to activate this behavior the user must set the argument `Stop_at_preprocessing = TRUE`. 
-This will avoid running into the clustering process every time the function is called. The resulting pre-processed data can be provided to the `Clustering_Phenotyper()` function 
-through the `Pre_processed_data` argument. If pre-processed data is provided, all pre-processing related arguments will be ignored.
+To reduce the computational burden, there are two interesting
+alternatives worth mentioning:
 
-* __Specify the exact number of clusters to identify:__ Several clustering methods allow the user to specify the precise number of clusters to be
-identified (SOM, Batch_K_means, GMM and CLARA_clustering). By avoiding the clustering estimation process, the user can avoid heavy duty computations.
-In order to force the algorithm to abort cluster estimation process the user must set the `Force_N_Phenotypes = TRUE` argument from the
-`Clustering_Phenotyper()` function. After doing so, the function will take the clustering method argument related to the max number of clusters to 
-identify as the explicit number of clusters to obtain (`Max_SOM_phenotypes`, `Max_N_phenotypes_Batch`, `Max_N_phenotypes_GMM`, `Max_N_phenotypes_CLARA`).
+-   **Split the Dimension reduction/denoising process and the clustering
+    process:** The user may decide to work first on the dimension
+    reduction and denoising pipeline until results are adequate. To this
+    end, the `Clustering_Phenotyper()` function provides the option to
+    pre-process the data and return the interim result. In order to
+    activate this behavior the user must set the argument
+    `Stop_at_preprocessing = TRUE`. This will avoid running into the
+    clustering process every time the function is called. The resulting
+    pre-processed data can be provided to the `Clustering_Phenotyper()`
+    function through the `Pre_processed_data` argument. If pre-processed
+    data is provided, all pre-processing related arguments will be
+    ignored.
 
-## CELESTA
-The CELl typE identification with SpaTiAl information (CELESTA) algorithm was developed by the
-Plevritis group (https://www.nature.com/articles/s41592-022-01498-z). In short, it assigns 
-cell labels based on target cell phenotype information provided by the user. The algorithm runs a 
-Gaussian Mixture Model to assign labels based on the information provided in sequential labeling rounds.
+-   **Specify the exact number of clusters to identify:** Several
+    clustering methods allow the user to specify the precise number of
+    clusters to be identified (SOM, Batch_K_means, GMM and
+    CLARA_clustering). By avoiding the clustering estimation process,
+    the user can avoid heavy duty computations. In order to force the
+    algorithm to abort cluster estimation process the user must set the
+    `Force_N_Phenotypes = TRUE` argument from the
+    `Clustering_Phenotyper()` function. After doing so, the function
+    will take the clustering method argument related to the max number
+    of clusters to identify as the explicit number of clusters to obtain
+    (`Max_SOM_phenotypes`, `Max_N_phenotypes_Batch`,
+    `Max_N_phenotypes_GMM`, `Max_N_phenotypes_CLARA`).
 
-The algorithm is computationally efficient. However, in our experience, parameter tuning is key
-to identify infrequent cell types. 
+## CELESTA {#celesta}
 
-There are two basic steps to execute CELESTA in CSM. First, the user needs to generate a CELESTA template.
-This is essentially a .csv file that needs to be fullfilled by the user with the target phenotypes information.
-Each row represents a target phenotype. Columns provide expected feature expression patterns of target phenotypes
-as well as parameters related to algorithm sensitivity and specificity. Information about completing the template
-can be found at https://github.com/plevritis-lab/CELESTA. 
+The CELl typE identification with SpaTiAl information (CELESTA)
+algorithm was developed by the Plevritis group
+(<https://www.nature.com/articles/s41592-022-01498-z>). In short, it
+assigns cell labels based on target cell phenotype information provided
+by the user. The algorithm runs a Gaussian Mixture Model to assign
+labels based on the information provided in sequential labeling rounds.
+
+The algorithm is computationally efficient. However, in our experience,
+parameter tuning is key to identify infrequent cell types.
+
+There are two basic steps to execute CELESTA in CSM. First, the user
+needs to generate a CELESTA template. This is essentially a .csv file
+that needs to be fullfilled by the user with the target phenotypes
+information. Each row represents a target phenotype. Columns provide
+expected feature expression patterns of target phenotypes as well as
+parameters related to algorithm sensitivity and specificity. Information
+about completing the template can be found at
+<https://github.com/plevritis-lab/CELESTA>.
 
 ```{r template, eval = FALSE}
 #Can only run interactively
@@ -411,7 +520,9 @@ CELESTA_template_generator(
    )
 ```
 
-After completing the template, the CELESTA algorithm is executed using the `CELESTA_phenotyper()` function.
+After completing the template, the CELESTA algorithm is executed using
+the `CELESTA_phenotyper()` function.
+
 ```{r CELESTA, eval = FALSE}
 #Can only run interactively
 DATA_Phenotypes <- 
@@ -428,74 +539,120 @@ DATA_Phenotypes <-
     )
 ```
 
-Do not despair if results are not as expected. Obtaining satisfactory results using CELESTA is a matter
-of trial and error. Try modifying anchor parameters and labeling round strategy until success.
+Do not despair if results are not as expected. Obtaining satisfactory
+results using CELESTA is a matter of trial and error. Try modifying
+anchor parameters and labeling round strategy until success.
 
-## Image-based supervised labeling
-This approach relies on the ability of the user to inspect images and manually label different cell types.
-These labelled cells will be used to train a machine learning or deep learning algorithm. After training,
+## Image-based supervised labeling {#image-based-supervised-labeling}
+
+This approach relies on the ability of the user to inspect images and
+manually label different cell types. These labelled cells will be used
+to train a machine learning or deep learning algorithm. After training,
 the resulting model can be used to label all cells in the dataset.
 
-This approach is very powerful. It allows users to identify cells based on image findings. It can easily be trained
-to identify low abundance or complex phenotypes. In addition, it allows the algorithm to use not only cell information
-but also information of cell neighbors. This can be useful when cytoplasm segmentation is defective. In addition,
-the training dataset generated during the process can be used to fit future labeling models. However, it must be
-considered that manual labeling of cells is time consuming, and the model performance may be highly dependent on the number
-and quality of the cells selected for training.
+This approach is very powerful. It allows users to identify cells based
+on image findings. It can easily be trained to identify low abundance or
+complex phenotypes. In addition, it allows the algorithm to use not only
+cell information but also information of cell neighbors. This can be
+useful when cytoplasm segmentation is defective. In addition, the
+training dataset generated during the process can be used to fit future
+labeling models. However, it must be considered that manual labeling of
+cells is time consuming, and the model performance may be highly
+dependent on the number and quality of the cells selected for training.
 
-In order to generate the model CSM implements a dedicated shiny App (`Image_based_phenotyper_App_launcher()`). The app will
-automatically match the names of the image files and the Subject_Names in data. If mismatches are encountered a warning message
-will pop-up before launch.
+In order to generate the model CSM implements a dedicated shiny App
+(`Image_based_phenotyper_App_launcher()`). The app will automatically
+match the names of the image files and the Subject_Names in data. If
+mismatches are encountered a warning message will pop-up before launch.
 
-The app has a control panel in the left. This control panel is divided into three different sections:
+The app has a control panel in the left. This control panel is divided
+into three different sections:
 
-* __Image settings:__ Here the user can select the image to be shown. The resolution (`Res`) 
-controls the quality of the image being displayed. The `Pixel/dist` button controls if any correction 
-in cell coordinates should be applied (if so, a text-box will be displayed where the user can provide
-the distance to pixel conversion factor). The user can also select the image channel to be displayed using
-the `Channel` selector. If multiple channels need to be displayed simultaneously the user can use the `+Add channel` button. 
-After hitting the button, the app will take the current image channel and color it based on the `Color`
-provided (either the name of the color or its associated HEX code). If a colored channel is already being
-displayed, the new channel will be added as far as the colors are not in use. The user can hit the
-`-Remove channel` button to remove the current active channel from the composite image or the `Reset` 
-to turn back to grayscale mode.
+-   **Image settings:** Here the user can select the image to be shown.
+    The resolution (`Res`) controls the quality of the image being
+    displayed. The `Pixel/dist` button controls if any correction in
+    cell coordinates should be applied (if so, a text-box will be
+    displayed where the user can provide the distance to pixel
+    conversion factor). The user can also select the image channel to be
+    displayed using the `Channel` selector. If multiple channels need to
+    be displayed simultaneously the user can use the `+Add channel`
+    button. After hitting the button, the app will take the current
+    image channel and color it based on the `Color` provided (either the
+    name of the color or its associated HEX code). If a colored channel
+    is already being displayed, the new channel will be added as far as
+    the colors are not in use. The user can hit the `-Remove channel`
+    button to remove the current active channel from the composite image
+    or the `Reset` to turn back to grayscale mode.
 
-* __Cell label assigner:__ Here the user can manually assign a labels to any cell. These labelled cells will be used to train the
-phenotyping algorithm. Cells can be selected using the panels `Assign cells` or `Model performance`. If the user hits 
-the `+ Assign label` button, the label written in the `Cell label` text box will be assigned to the selected cells. 
-This will update the information in the training dataset. The training dataset information can be found in  the
-lower left panel. If the user hits the `- Remove selected cells`, any cells selected that are present in the training dataset will be removed. 
-If the user hits the `- Remove all cells`, the training dataset will be erased completely (SO USE WITH CAUTION!!!!). If the user hits the `- Remove labels`, 
-all cells in the training datasets whose label is identical to that present in the `Cell label` text box will be removed. Finally, the `Reset selection` button
-de-selects any selected cells.
+-   **Cell label assigner:** Here the user can manually assign a labels
+    to any cell. These labelled cells will be used to train the
+    phenotyping algorithm. Cells can be selected using the panels
+    `Assign cells` or `Model performance`. If the user hits the
+    `+ Assign label` button, the label written in the `Cell label` text
+    box will be assigned to the selected cells. This will update the
+    information in the training dataset. The training dataset
+    information can be found in the lower left panel. If the user hits
+    the `- Remove selected cells`, any cells selected that are present
+    in the training dataset will be removed. If the user hits the
+    `- Remove all cells`, the training dataset will be erased completely
+    (SO USE WITH CAUTION!!!!). If the user hits the `- Remove labels`,
+    all cells in the training datasets whose label is identical to that
+    present in the `Cell label` text box will be removed. Finally, the
+    `Reset selection` button de-selects any selected cells.
 
-* __Model settings:__ Currently, three different models can be created using this supervised approach: Random forest, XGboost and Neuronal networks. For
-all approaches the user can select the cell features used in the training process using the `Variables included` selection box. The `Thresh` button
-controls the minimum probability score obtained after applying the resulting model in order to assign a label to every cell. Cells not reaching the desired
-threshold for any label will be considered "unassigned" cells. Finally, the user can activate the `Spatial` button. By doing so, the algorithm will take into account
-the neighbors of every cell in order to compute the model. This will increase the computational burden of the process but may be required to precisely identify 
-certain cell types that show spatial clustering. The proximity analysis will be performed in a similar manner to the UTAG algorithm implemented for neighborhood 
-discovery. For more details please see the related vignette ("Cellular neighborhood analysis").
-    - __Random forest:__ For this approach, the user can decide the number of features (as a percentage of the total feature number) that will be randomly selected
-    to fit each tree. The user can also decide the number of trees generated. Using this approach each tree is partitioned untill perfect segmentation is reached.
-    - __XG boost:__ For XG boosting, the user can decide the number of features (as for the Random forest method), the number of cells from the training dataset
-    and the number of trees. In addition, the maximum number of tree layers (tree depth) can also be indicated.
-    - __Neuronal Networks:__ The app allows the user to modify hidden elements of the model (both the number of layers and the neurons per layer) as well as the number
-    of training rounds (Epoch) and penalty for the regularization function.
+-   **Model settings:** Currently, three different models can be created
+    using this supervised approach: Random forest, XGboost and Neuronal
+    networks. For all approaches the user can select the cell features
+    used in the training process using the `Variables included`
+    selection box. The `Thresh` button controls the minimum probability
+    score obtained after applying the resulting model in order to assign
+    a label to every cell. Cells not reaching the desired threshold for
+    any label will be considered "unassigned" cells. Finally, the user
+    can activate the `Spatial` button. By doing so, the algorithm will
+    take into account the neighbors of every cell in order to compute
+    the model. This will increase the computational burden of the
+    process but may be required to precisely identify certain cell types
+    that show spatial clustering. The proximity analysis will be
+    performed in a similar manner to the UTAG algorithm implemented for
+    neighborhood discovery. For more details please see the related
+    vignette ("Cellular neighborhood analysis").
+
+    -   **Random forest:** For this approach, the user can decide the
+        number of features (as a percentage of the total feature number)
+        that will be randomly selected to fit each tree. The user can
+        also decide the number of trees generated. Using this approach
+        each tree is partitioned untill perfect segmentation is reached.
+    -   **XG boost:** For XG boosting, the user can decide the number of
+        features (as for the Random forest method), the number of cells
+        from the training dataset and the number of trees. In addition,
+        the maximum number of tree layers (tree depth) can also be
+        indicated.
+    -   **Neuronal Networks:** The app allows the user to modify hidden
+        elements of the model (both the number of layers and the neurons
+        per layer) as well as the number of training rounds (Epoch) and
+        penalty for the regularization function.
 
 The app has four main panels:
 
-* __Image being displayed:__ This panel shows the current active image and allows the user to zoom in 
-and out (by selecting and area and double clicking inside). All images displayed are coordinated, meaning
-that zooming in the main image will automatically zoom in all of the others.
+-   **Image being displayed:** This panel shows the current active image
+    and allows the user to zoom in and out (by selecting and area and
+    double clicking inside). All images displayed are coordinated,
+    meaning that zooming in the main image will automatically zoom in
+    all of the others.
 
-* __Assign cells:__ This panel provides allows the user to assign cell labels by manually selecting cells.
+-   **Assign cells:** This panel provides allows the user to assign cell
+    labels by manually selecting cells.
 
-* __Model performance:__ Once the user has created a phenotyping model, the actual performance can be tested on any image. If the user hits the button `Test` the
-model will be applied to the active image. The user can explore the results and also select misclassified cells to add a cell label manually, this will update the
-training dataset to improve model performance.
+-   **Model performance:** Once the user has created a phenotyping
+    model, the actual performance can be tested on any image. If the
+    user hits the button `Test` the model will be applied to the active
+    image. The user can explore the results and also select
+    misclassified cells to add a cell label manually, this will update
+    the training dataset to improve model performance.
 
-* __Training and test info:__ The lower left panel shows information related to the training dataset and the test result if they are available.
+-   **Training and test info:** The lower left panel shows information
+    related to the training dataset and the test result if they are
+    available.
 
 ```{r model, eval = FALSE}
 #Can only run interactively
@@ -523,8 +680,9 @@ Image_based_phenotyper_App_launcher(
 unlink(Input_Dir, recursive = TRUE)
 ```
 
-Using the App the phenotype label assign model can be created and saved in the Global Environment.
-This model can then be used to phenotype all cells in the dataset using the `Model_cell_phenotyper()`.
+Using the App the phenotype label assign model can be created and saved
+in the Global Environment. This model can then be used to phenotype all
+cells in the dataset using the `Model_cell_phenotyper()`.
 
 ```{r model_eval, eval = FALSE}
 #Can only run interactively
@@ -539,44 +697,58 @@ Model_cell_phenotyper(
 )
 ```
 
-## After cell phenotype labelling
-Once cell phenotype labels have been assigned, users are encouraged to check that results are
-satisfactory before proceeding. Flawed cell phenotype labels usually result in low quality
-analyses. CSM implements tools to visually [evaluate](#phenotype-evaluation-app) phenotype labeling results, analyze
-[concordance](#concordance-evaluation) between methods, reach a final label choice between methods by [consensus](#labeling-by-consensus)
-and [quantifying](#quantification-and-visualization) results.
+## After cell phenotype labelling {#after-cell-phenotype-labelling}
 
-### Phenotype evaluation App
-CSM implements a shiny App designed to evaluate phenotyping results. 
+Once cell phenotype labels have been assigned, users are encouraged to
+check that results are satisfactory before proceeding. Flawed cell
+phenotype labels usually result in low quality analyses. CSM implements
+tools to visually [evaluate](#phenotype-evaluation-app) phenotype
+labeling results, analyze [concordance](#concordance-evaluation) between
+methods, reach a final label choice between methods by
+[consensus](#labeling-by-consensus) and
+[quantifying](#quantification-and-visualization) results.
 
-The app has a control panel where the user can select the image to be shown. The resolution (`Res`) 
-controls the quality of the image being displayed. The `Pixel/dist` button controls if any correction 
-in cell coordinates should be applied (if so, a text-box will be displayed where the user can provide
-the distance to pixel conversion factor). The user can also select the image channel to be displayed using
-the `Channel` selector.
-If multiple channels need to be displayed simultaneously the user can use the `+Add channel` button. 
-After hitting the button, the app will take the current image channel and color it based on the `Color`
-provided (either the name of the color or its associated HEX code). If a colored channel is already being
-displayed, the new channel will be added as far as the colors are not in use. The user can hit the
-`-Remove channel` button to remove the current active channel from the composite image or the `Reset` 
-to turn back to grayscale mode.
+### Phenotype evaluation App {#phenotype-evaluation-app}
 
-The app allows the user to select the phenotypes to be displayed from the list present in `Phenotypes to display` 
+CSM implements a shiny App designed to evaluate phenotyping results.
+
+The app has a control panel where the user can select the image to be
+shown. The resolution (`Res`) controls the quality of the image being
+displayed. The `Pixel/dist` button controls if any correction in cell
+coordinates should be applied (if so, a text-box will be displayed where
+the user can provide the distance to pixel conversion factor). The user
+can also select the image channel to be displayed using the `Channel`
+selector. If multiple channels need to be displayed simultaneously the
+user can use the `+Add channel` button. After hitting the button, the
+app will take the current image channel and color it based on the
+`Color` provided (either the name of the color or its associated HEX
+code). If a colored channel is already being displayed, the new channel
+will be added as far as the colors are not in use. The user can hit the
+`-Remove channel` button to remove the current active channel from the
+composite image or the `Reset` to turn back to grayscale mode.
+
+The app allows the user to select the phenotypes to be displayed from
+the list present in `Phenotypes to display`
 
 The app has four main panels:
 
-* __Image being displayed:__ This panel shows the current active image and allows the user to zoom in 
-and out (by selecting and area and double clicking inside). All images displayed are coordinated, meaning
-that zooming in the main image will automatically zoom in all of the others.
+-   **Image being displayed:** This panel shows the current active image
+    and allows the user to zoom in and out (by selecting and area and
+    double clicking inside). All images displayed are coordinated,
+    meaning that zooming in the main image will automatically zoom in
+    all of the others.
 
-* __Phenotype label overlay:__ This panel provides information regarding the cell phenotype labels. Hovering the mouse pointer over cells
-will reveal their label. In addition, the user can select cells to be displayed in the heatmap (see below).
+-   **Phenotype label overlay:** This panel provides information
+    regarding the cell phenotype labels. Hovering the mouse pointer over
+    cells will reveal their label. In addition, the user can select
+    cells to be displayed in the heatmap (see below).
 
-* __Selected cells summary:__ This panel shows the cell label distribution of currently selected cells.
+-   **Selected cells summary:** This panel shows the cell label
+    distribution of currently selected cells.
 
-* __Selected cells feature expression heatmap:__ This panel shows a heatmap of the features expressed in the selected cell population. The cell label identity
-is shown in the left colorbar.
-
+-   **Selected cells feature expression heatmap:** This panel shows a
+    heatmap of the features expressed in the selected cell population.
+    The cell label identity is shown in the left colorbar.
 
 ```{r Phenotype_app, eval = FALSE}
 #Can only run interactively
@@ -602,16 +774,22 @@ Phenotyping_evaluator_shiny_app_launcher(
 unlink(Input_Dir, recursive = TRUE)
 ```
 
-### Concordance evaluation
-If concordance between phenotyping methods is high, the choice between methods is irrelevant.
-In contrast, low concordance between methods may warrant further exploration of the source of discrepancies.
-To analyze concordance, CSM implements to related functions. First, `Concordance_calculator()` can be used to compute
-Rand or Fowlkes–Mallows concordance indexes between as many methods as desired. The function will return the median
-p25 and p75 between sample concordance as well as a heatmap to spot samples with high or low concordance values.
-Concordance evaluation will be fair as far as the cell phenotype labels are shared between the methods being compared.
+### Concordance evaluation {#concordance-evaluation}
 
-We will illustrate this by randomly assigning cell phenotype labels and checking that the FM index is low given that there
-are only 4 possible cell phenotypes in the dataset.
+If concordance between phenotyping methods is high, the choice between
+methods is irrelevant. In contrast, low concordance between methods may
+warrant further exploration of the source of discrepancies. To analyze
+concordance, CSM implements to related functions. First,
+`Concordance_calculator()` can be used to compute Rand or
+Fowlkes–Mallows concordance indexes between as many methods as desired.
+The function will return the median p25 and p75 between sample
+concordance as well as a heatmap to spot samples with high or low
+concordance values. Concordance evaluation will be fair as far as the
+cell phenotype labels are shared between the methods being compared.
+
+We will illustrate this by randomly assigning cell phenotype labels and
+checking that the FM index is low given that there are only 4 possible
+cell phenotypes in the dataset.
 
 ```{r Concordance, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=7}
 library(magrittr)
@@ -643,9 +821,10 @@ Concordance_calculator(
 )
 ```
 
+In addition, CSM implements the `Confusion_matrix_plotter()` function,
+that automatically draws a confusion matrix between two different
+methods.
 
-In addition, CSM implements the `Confusion_matrix_plotter()` function, that automatically draws a confusion matrix between
-two different methods.
 ```{r Confusion, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=7}
 Confusion_matrix_plotter(
   Random_1 = CSM_Phenotypecell_test_1,
@@ -654,13 +833,17 @@ Confusion_matrix_plotter(
 )
 ```
 
-### Labeling by consensus
-Although voting can be a flawed way of solving discrepancies (is better to analysze sources of conflict), it
-can be a good way to solve minor discordances between methods. It can also be a good way to address method 
-weaknesses by generating consensuated choices using complementary cell phenotype labelling approaches.
-CSM implements consensus labeling through the 
-`Consensus_phenotype_assigner()` function. The function supports different ways of analyzing votes, as well as
-providing specific weights to take into account the user's confidence in the different methods.
+### Labeling by consensus {#labeling-by-consensus}
+
+Although voting can be a flawed way of solving discrepancies (is better
+to analysze sources of conflict), it can be a good way to solve minor
+discordances between methods. It can also be a good way to address
+method weaknesses by generating consensuated choices using complementary
+cell phenotype labelling approaches. CSM implements consensus labeling
+through the `Consensus_phenotype_assigner()` function. The function
+supports different ways of analyzing votes, as well as providing
+specific weights to take into account the user's confidence in the
+different methods.
 
 ```{r consensus, eval = FALSE, fig.align='center', out.width='100%', fig.width=12, fig.height=7}
 #Can only run interactively
@@ -678,9 +861,11 @@ DATA_Phenotypes_consensus <-
  )
 ```
 
-### Quantification and visualization
-Once the phenotype labeling process is considered to be adequate, it's a good idea to quantify cell phenotypes.
-This can be easily done with the `Phenotype_quantifier()` function.
+### Quantification and visualization {#quantification-and-visualization}
+
+Once the phenotype labeling process is considered to be adequate, it's a
+good idea to quantify cell phenotypes. This can be easily done with the
+`Phenotype_quantifier()` function.
 
 ```{r quantify, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=7}
 #Calculate tissue size 
@@ -701,7 +886,9 @@ Phenotypes_by_Sample <-
 Phenotypes_by_Sample
 ```
 
-In addition, cell composition for every image can be used to obtain a barplot with the relative percentages of each cell type.
+In addition, cell composition for every image can be used to obtain a
+barplot with the relative percentages of each cell type.
+
 ```{r barplot, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=7}
 Barplot_generator(
     DATA = Phenotypes_by_Sample,
@@ -710,15 +897,23 @@ Barplot_generator(
 )
 ```
 
-Moreover, cells from individual samples can be plotted with or without plotting the image in the background.
-The `Cell_plotter()` function generates plots using only cell information while the `Cell_image_plot_generator()` requires
-the user to provide the path to the image file to combine cell info with the image in the same plot.
+Moreover, cells from individual samples can be plotted with or without
+plotting the image in the background. The `Cell_plotter()` function
+generates plots using only cell information while the
+`Cell_image_plot_generator()` requires the user to provide the path to
+the image file to combine cell info with the image in the same plot.
 
-In order to generate adequate full-color merged images, CSM incorporates a dedicated function. The `Image_channel_color_merger()` function is able to 
-combine as many as desired image channels into a single colour image. To do so, the user must first import the image as a magick image object (either using the
-`magick::read()` or the `Smart_image_importer()` functions). In addition, the user must prepare a list containing the parameters used to color each channel and
-additional parameters specifying channel pre-processing (gamma correction, min/max pixel value and image equalization). 
-Afterwards the function will merge the desired channels into a single magick image object.
+In order to generate adequate full-color merged images, CSM incorporates
+a dedicated function. The `Image_channel_color_merger()` function is
+able to combine as many as desired image channels into a single colour
+image. To do so, the user must first import the image as a magick image
+object (either using the `magick::read()` or the
+`Smart_image_importer()` functions). In addition, the user must prepare
+a list containing the parameters used to color each channel and
+additional parameters specifying channel pre-processing (gamma
+correction, min/max pixel value and image equalization). Afterwards the
+function will merge the desired channels into a single magick image
+object.
 
 ```{r images, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=10}
 #Without images
@@ -814,6 +1009,96 @@ Cell_image_plot_generator(
 #Remove directories
 unlink(Input_Dir, recursive = TRUE)
 ```
+
+Finally, the user can investigate if phenotyping has gone OK by generating thumbnails of the desired phenotypes. This can be done
+using the `Thumbnail_generator` function. To this end the user must provide a dataset containing cell phenotype labels and a
+and a directory where the images are present. The function will randomly select cells belonging to each selected phenotype. The function 
+will crop small snippets from these cells and generate a patchwork image. The user can explore the image to see if the cell phenotype
+labelling has gone OK and see what is near each cell phenotype. The user can decide the number of cells to be cropped by phenotype using the
+`N_crops` argument and the size of every crop using the `Radius`argument. 
+
+```{r Thumbnail, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=10}
+#Generate input and output directory
+Image_Dir <- tempfile(pattern = "tempdir1_Input")
+dir.create(Image_Dir, recursive = TRUE)
+Output_Dir <- tempfile(pattern = "tempdir1_Output")
+dir.create(Output_Dir, recursive = TRUE)
+
+#Save images in Input directory
+purrr::map(1:2,
+          function(Image){
+          EBImage::writeImage(CSM_MiniMultiTiff_test[[Image]],
+                              file.path(Image_Dir, names(CSM_MiniMultiTiff_test)[Image]))
+        })
+
+#Export the thumbnails to the output directory
+Thumbnail_generator(DATA = CSM_Phenotypecell_test,
+                 N_cores = 1,
+                 Radius = 75,
+                 N_crops = 25,
+                 Variable_name = 'Phenotype',
+                 Feature_to_analyze = unique(CSM_Phenotypecell_test$Phenotype)[-1],
+                 Directory = Image_Dir,
+                 Output_directory = Output_Dir,
+                 Ordered_Channels = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
+                 Channels_to_keep = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
+                 Channel_for_test = "DAPI",
+                 RGB_Color_images = FALSE,
+                 Image_x_flip = FALSE,
+                 Image_y_flip = FALSE,
+                 Pixel_distance_ratio = 1
+)
+
+
+#Get the crops
+CD8_GZMBneg <-  magick::image_read(dir(Output_Dir, full.names = TRUE)[1])
+CD8_GZMBpos <-  magick::image_read(dir(Output_Dir, full.names = TRUE)[2])
+TUMOR <- magick::image_read(dir(Output_Dir, full.names = TRUE)[3])
+
+#Set the merging params
+Merge_parameter_list <-
+  list(
+      DAPI = list(channel_index = 1,
+                  color = "blue",
+                  gamma = 1,
+                  min = 0,
+                  max = 80,
+                  equalize = FALSE),
+
+      CK = list(channel_index = 5,
+                color = "white",
+                gamma = 1.1,
+                min = 5,
+                max = 20,
+                equalize = FALSE),
+
+      CD8 = list(channel_index = 6,
+                 color = "#f0703a",
+                 gamma = 1,
+                 min = 10,
+                 max = 30,
+                 equalize = FALSE),
+
+      GZMB = list(channel_index = 3,
+                  color = "cyan",
+                  gamma = 1,
+                  min = 5,
+                  max = 20,
+                  equalize = FALSE)
+
+)
+
+#Merge channels
+Image_channel_color_merger(Image = CD8_GZMBneg,
+                           Parameter_list = Merge_parameter_list)
+
+Image_channel_color_merger(Image = CD8_GZMBpos,
+                           Parameter_list = Merge_parameter_list)
+
+Image_channel_color_merger(Image = TUMOR,
+                          Parameter_list = Merge_parameter_list)
+```
+
 
 ```{r Session_info, eval = TRUE, fig.align='center', out.width='100%', fig.width = 10, fig.height = 8}
 sessionInfo()
