@@ -538,8 +538,6 @@ Thumbnail_generator <- function(
 
   })
 
-  Colored_print("\n Warning!!! By default the Thumbnail_generator function writes images using a bitdepth of 32 bits", color = "red")
-
   future::plan("future::sequential")
   gc()
 
