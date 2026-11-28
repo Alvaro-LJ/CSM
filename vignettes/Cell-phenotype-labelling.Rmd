@@ -1017,7 +1017,7 @@ will crop small snippets from these cells and generate a patchwork image. The us
 labelling has gone OK and see what is near each cell phenotype. The user can decide the number of cells to be cropped by phenotype using the
 `N_crops` argument and the size of every crop using the `Radius`argument. 
 
-```{r Thumbnail, eval = TRUE, fig.align='center', out.width='100%', fig.width=12, fig.height=10}
+```{r Thumbnail, eval = FALSE, fig.align='center', out.width='100%', fig.width=12, fig.height=10}
 #Generate input and output directory
 Image_Dir <- tempfile(pattern = "tempdir1_Input")
 dir.create(Image_Dir, recursive = TRUE)
@@ -1031,7 +1031,7 @@ purrr::map(1:2,
                               file.path(Image_Dir, names(CSM_MiniMultiTiff_test)[Image]))
         })
 
-#Export the thumbnails to the output directory
+#Export the thumbnails to the output directory (can only be used interactively)
 Thumbnail_generator(DATA = CSM_Phenotypecell_test,
                  N_cores = 1,
                  Radius = 75,
