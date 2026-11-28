@@ -216,7 +216,7 @@ MFI_Experimet_Calculator <-
       suppressMessages(
         furrr::future_map(seq_along(1:length(dir(Directory))), function(Image){
           #Import the image and turn it into EBI image format
-          Image <- magick::image_read(Image_names[Image_index]) %>% magick::as_EBImage()
+          Image <- magick::image_read(Full_directory[Image]) %>% magick::as_EBImage()
           Mask_Image <- Image[,,match(Channels_to_keep, Ordered_Channels)]
 
           #First generate a tissue mask
@@ -287,3 +287,4 @@ MFI_Experimet_Calculator <-
     return(RESULTS_tibble)
 
   }
+
