@@ -1,5 +1,5 @@
 # <img src="man/figures/Sticker.png" width="60" style = "align-items: center"> Comprehensive Spatial Methods (CSM) R package 
-**Current version:** 1.0.5
+**Current version:** 1.0.6
 
 **Summary:** CSM is an R package designed as a toolbox to analyze spatially resolved tissue data. To see a demo of CSM capabilities please see the related [*publication*](https://www.laboratoryinvestigation.org/article/S0023-6837(25)00187-4/fulltext).
 
@@ -18,11 +18,11 @@
 * CSM provides several images and datasets to test function capabilities.
 * You can install CSM package in R using the following code:
 ```diff
-devtools::install_github("Alvaro-LJ/CSM")
+pak::pak("Alvaro-LJ/CSM")
 ```
 * You can also download CSM vignettes by setting the build_vignettes argument to TRUE:
 ```diff
-devtools::install_github("Alvaro-LJ/CSM", build_vignettes = TRUE)
+pak::pak("Alvaro-LJ/CSM", build_vignettes = TRUE)
 ```
 
 ## Main outline of CSM
