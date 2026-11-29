@@ -1,5 +1,5 @@
 # <img src="man/figures/Sticker.png" width="60" style = "align-items: center"> Comprehensive Spatial Methods (CSM) R package 
-**Current version:** 1.0.5
+**Current version:** 1.0.6
 
 **Summary:** CSM is an R package designed as a toolbox to analyze spatially resolved tissue data. To see a demo of CSM capabilities please see the related [*publication*](https://www.laboratoryinvestigation.org/article/S0023-6837(25)00187-4/fulltext).
 
@@ -18,11 +18,11 @@
 * CSM provides several images and datasets to test function capabilities.
 * You can install CSM package in R using the following code:
 ```diff
-devtools::install_github("Alvaro-LJ/CSM")
+remotes::install_github("Alvaro-LJ/CSM")
 ```
 * You can also download CSM vignettes by setting the build_vignettes argument to TRUE:
 ```diff
-devtools::install_github("Alvaro-LJ/CSM", build_vignettes = TRUE)
+remotes::install_github("Alvaro-LJ/CSM", build_vignettes = TRUE)
 ```
 
 ## Main outline of CSM
@@ -32,9 +32,11 @@ devtools::install_github("Alvaro-LJ/CSM", build_vignettes = TRUE)
   - Divide large images into tiles. Useful to work with whole slide images.
   - Perform pixel thresholding and quantification. Aimed at scoring extra-cellular biomolecules.
   - Extract color channels from RGB images. May be required to work with HE, IHC or other histochemical staining techniques.
+  - Generate custom cell segmentation masks.
   - Perform cell segmentation and feature extraction from images.
   - Arrange cell feature matrices into an adequate format.
   - Arrange image metadata into an adequate format.
+  - Align cell data obtained from serially sectioned tissue slides.
   - Perform general quality checks and check computational resources available.
   
 - MODULE 1: Data normalization

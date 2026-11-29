@@ -2,6 +2,7 @@
 #'
 #' After quantifying cell phenotypes in every image using [Phenotype_quantifier()] function, the user can plot the results using this function.
 #'
+#' @param N_cores Integer. Number of cores to parallelize your computation.
 #' @param DATA A dataframe or tibble containing a column classifying cells in categories (eg: phenotypes, neighborhoods, etc).
 #' @param Radius An numeric value indicating the distance from each selected cell to include in the crops.
 #' @param N_crops An integer indicating the number of crops to have on each column/row.
@@ -10,6 +11,9 @@
 #' @param Ordered_Channels Character vector specifying image channels.
 #' @param Channels_to_keep Character vector specifying image channels to be kept.
 #' @param Channel_for_test A character vector indicating the channel name to be displayed in the pre-processing test.
+#' @param RGB_Color_images A logical value indicating if the source images are RGB color images.
+#' @param Image_x_flip A logical value indicating if the image should be flipped horizontally to match the X Y cell coordinates.
+#' @param Image_y_flip A logical value indicating if the image should be flipped vertically to match the X Y cell coordinates
 #' @param Directory Character string specifying the path to the folder where images to be used in tile generation are.
 #' @param Output_directory A string indicating the path to the folder in which to store the resulting thumbnails.
 #' @param Pixel_distance_ratio (OPTIONAL) A numeric value indicating the ratio between pixel size / cell coordinates. Use this argument when cell coordinates have been transformed to a distance unit like microns.
@@ -40,7 +44,7 @@
 #'                  Variable_name = 'Phenotype',
 #'                  Feature_to_analyze = unique(CSM_Phenotypecell_test$Phenotype)[-1],
 #'                  Directory = Image_Dir,
-#'                  Output_directory = 'OUTPUT_TESTS',
+#'                  Output_directory = Output_Dir,
 #'                  Ordered_Channels = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
 #'                  Channels_to_keep = c("DAPI", "PDL1", "GZMB", "PD1", "CK-EPCAM", "CD8a", "FOXP3"),
 #'                  Channel_for_test = "DAPI",
@@ -125,12 +129,6 @@ Thumbnail_generator <- function(
     paste0("magick CRAN package is required to execute the function. Please install using the following code: ",
            expression(install.packages("magick")))
   )
-
-  if(!requireNamespace("ijtiff", quietly = FALSE)) stop(
-    paste0("ijtiff CRAN package is required to execute the function. Please install using the following code: ",
-           expression(install.packages("ijtiff")))
-  )
-
   if(!requireNamespace("RBioFormats", quietly = TRUE)) stop(
     paste0("RBioFormats Bioconductor package is required to execute the function. Please install using the following code: ",
            expression({
@@ -461,7 +459,10 @@ Thumbnail_generator <- function(
       if(any(is.null(dim(Image)[3]), is.na(dim(Image)[3]))) dim(Image)[3] <- 1
 
       #Change color mode if necessary
-      if(RGB_Color_images) EBImage::colorMode(Image) <- "Color"
+      if(RGB_Color_images){
+        if(max(Image) > 1) Image <- Image/255
+        EBImage::colorMode(Image) <- "Color"
+      }
       if(!RGB_Color_images) EBImage::colorMode(Image) <- "Grayscale"
 
       #If padding required, perform padding
@@ -534,14 +535,12 @@ Thumbnail_generator <- function(
 
     #Save the results in the required directory
     Image_name <- paste0(Output_directory, "/", "Thumbnail-", names(Cell_candidates)[Thumbnail_index], ".tif")
-    ijtiff::write_tif(img = Image_panels, path = Image_name, bits_per_sample = 32, msg = FALSE, compression = "LZW")
+    EBImage::writeImage(Image_panels, Image_name, bits.per.sample = 16, compression = "LZW")
 
     #Print message
     cat(paste0("\n", "Successfully saved ", names(Cell_candidates)[Thumbnail_index], " thumbnail collage(s) in: ", Output_directory, "\n"))
 
   })
-
-  Colored_print("\n Warning!!! By default the Thumbnail_generator function writes images using a bitdepth of 32 bits")
 
   future::plan("future::sequential")
   gc()

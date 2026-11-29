@@ -1,6 +1,6 @@
 Package: CSM
 Title: Toolbox to analyze tissue images with spatial resolution
-Version: 1.0.5
+Version: 1.0.6
 Authors@R: c(
     person(given = "Alvaro", family = "Lopez-Janeiro", email = "alopezj@unav.es", role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5744-3115")),
     person(given = "Paulo", family = "Perez-Dominguez", email = "pperezdomin@unav.es", role = "ctb"),
@@ -49,6 +49,7 @@ Suggests:
     alphahull (>= 2.5),
     ape (>= 5.8.1),
     autothresholdr (>= 1.4.3),
+    base64enc (>= 0.1.6),
     benchmarkme (>= 1.0.8),
     BiocManager (>= 1.30.27),
     BiocParallel (>= 1.36.0),
