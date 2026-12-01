@@ -112,6 +112,16 @@ Watershed_tester_app <-
         paste0("magick CRAN package is required to execute the function. Please install using the following code: ",
                expression(install.packages("magick")))
       )
+      if(!requireNamespace("EBImage", quietly = TRUE)) stop(
+        paste0("EBImage Bioconductor package is required to execute the function. Please install using the following code: ",
+               expression({
+                 if (!require("BiocManager", quietly = TRUE))
+                   install.packages("BiocManager")
+
+                 BiocManager::install("EBImage")
+               })
+        )
+      )
     }
 
     ####CHECK ARGUMENTS and generate memoise magick::read_image####
